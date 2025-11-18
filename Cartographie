@@ -1,0 +1,117 @@
+import processing.serial.*;
+
+// RECUPERATION DES DONNEES ARDUINO 
+
+Serial myPort;
+
+void setup() {
+  size(400, 400); // juste pour avoir une fenêtre
+  println(Serial.list()); // liste les ports série disponibles
+  myPort = new Serial(this, "COM6", 115200); // remplace COM3 par ton port
+  myPort.bufferUntil('\n'); // lire ligne par ligne
+  allocGrid();
+}
+
+void draw() {
+  background(200);
+  drawGrid();
+}
+
+  
+void serialEvent(Serial p) { //déclenche automatiquement le traitement des données série dès qu’elles arrivent //appelée automatiquement à chaque ligne reçue
+  String line = p.readStringUntil('\n');
+  if (line != null) {
+    line = line.trim(); // enlever les espaces ou retour chariot
+    String[] parts = line.split(",");
+    if (parts.length == 2) { // on attend X,Y
+      try { //convertit les données numériques en flottant à virgule
+        float x = float(parts[0]);
+        float y = float(parts[1]);
+        println("X = " + x + ", Y = " + y); // affichage pour vérifier
+        markCell(x,y);
+        } 
+        catch(Exception e) {
+        println("Erreur parsing ligne : " + line);
+      }
+    }
+  } 
+}
+
+//CREATION DE LA GRILLE 
+
+  // Variables globales pour la grille
+int gridNx, gridNy;      // nombre de cellules en X et Y
+float cellSize = 0.1;    // taille d'une cellule en mètres
+float sceneW = 3.0;
+float sceneH = 2.0;
+int[][] gridOcc;         // tableau pour stocker l'occupation (0=libre, 1=occupée)
+float scaleFactor = 100.0 ; 
+
+  // Initialiser la grille
+void allocGrid(float sceneW, float sceneH) {
+  gridNx = max(1, ceil(sceneW / cellSize)); // il y a au moins une case sur X
+  gridNy = max(1, ceil(sceneH / cellSize)); // il y a au moins une case sur Y
+  gridOcc = new int[gridNy][gridNx]; // toutes les cellules sont par défaut 0
+}
+
+  // Marquer une cellule comme occupée
+void markCell(float x, float y) { // on utilise x et y donc partie à mettre après la récupération des données arduino
+  int i = floor(x / cellSize); // partie entière pour trouver la colonne qui correspond à x
+  int j = floor(y / cellSize); // partie entière pour trouver la ligne qui correspond à y
+  
+  // Vérifier limites
+  if(i >= 0 && i < gridNx && j >= 0 && j < gridNy) { // pour tout indices i et j à l'intérieur de la grid
+    gridOcc[j][i] = 1;  // 1 = occupée
+  }
+}
+
+  // Marquer une cellule comme libre 
+/* void clearCell(float x, float y) {
+  int i = floor(x / cellSize);
+  int j = floor(y / cellSize);
+  
+  if(i >= 0 && i < gridNx && j >= 0 && j < gridNy) {
+    gridOcc[j][i] = 0;  // 0 = libre
+  }
+} */ 
+
+  // Affichage de la grille pour debug
+void drawGrid() {
+  stroke(200);
+  for(int j = 0; j < gridNy; j++) {
+    for(int i = 0; i < gridNx; i++) {
+      if(gridOcc[j][i] == 1) fill(0); 
+      else fill(255);
+      rect(i*cellSize*scaleFactor, j*cellSize*scaleFactor, cellSize*scaleFactor, cellSize*scaleFactor);
+    }
+  }
+}
+
+//AFFICHAGE GRAPHIQUE DE LA GRILLE
+void drawGrid(){
+
+PVector worldToScreen(float x, float y) {
+  return new PVector(x * scaleFactor, y * scaleFactor);
+  }
+
+for (int j = 0; j < gridNy; j++) {
+  for (int i = 0; i < gridNx; i++) { // on parcourt la grille
+    float x = i * cellSize; // position x en mètres 
+    float y = j * cellSize; // position y en mètres // on calcule les coordonnées du coin supérieur gauche de la scene 
+    PVector p1 = worldToScreen(x, y); // conversion des coordonnées du monde (x,y) en coordonnées écran (p1.x, p2.y)
+    PVector p2 = worldToScreen(x + cellSize, y + cellSize); // pareil mais pour le coin inférieur droit
+    
+    if (gridOcc[j][i] == 1) {
+      fill(0);       // occupée → noire
+    } else {
+      fill(255);     // libre → blanche
+    }
+    noStroke(); // pas de contour
+    rect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y); // dessine un rectangle de coin supérieur gauche de la cellule, largeur, hauteur
+  }
+}
+}
+
+
+
+
